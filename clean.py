@@ -36,9 +36,18 @@ def clean_line(text):
     return "Multiple" if found else "Unknown"
 
 
+def fix_text(text):
+    try:
+        text = text.encode("latin-1").decode("utf-8")
+    except (UnicodeEncodeError, UnicodeDecodeError):
+        pass
+    return text.replace("–", "-")
+
+
 def clean(delays, codes):
     delays = delays.drop(columns="_id").drop_duplicates()
-    causes = codes.drop_duplicates("CODE").set_index("CODE")["DESCRIPTION"]
+    causes = codes.dropna().drop_duplicates("CODE").set_index("CODE")["DESCRIPTION"]
+    causes = causes.map(fix_text)
 
     return pd.DataFrame({
         "occurred_at": pd.to_datetime(delays["Date"] + " " + delays["Time"]),
@@ -52,17 +61,16 @@ def clean(delays, codes):
     })
 
 
-if __name__ == "__main__":
+def clean_file():
     raw = pd.read_csv("data/delays.csv")
     codes = pd.read_csv("data/codes.csv")
-
     cleaned = clean(raw, codes)
     cleaned.to_csv("data/clean.csv", index=False)
 
-    print("Rows before:", len(raw))
-    print("Rows after:", len(cleaned))
-    print("Station names before:", raw["Station"].nunique())
-    print("Station names after:", cleaned["station"].nunique())
+    print("Rows before and after cleaning:", len(raw), len(cleaned))
     print(f"Unknown station: {(cleaned['station'] == 'Unknown').mean():.1%}")
     print(f"Unknown cause: {(cleaned['cause'] == 'Unknown').mean():.1%}")
-    print(cleaned["line"].value_counts())
+
+
+if __name__ == "__main__":
+    clean_file()
